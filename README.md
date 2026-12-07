@@ -20,6 +20,7 @@ docker compose up --build -d
 
 The first start downloads images and takes a few minutes. `docker compose ps` shows every service as `healthy` when it is ready (the gateway starts last). Then:
 
+- **Open the app:** visit [http://localhost:5500](http://localhost:5500). The `frontend` container serves the player-facing site and talks to the gateway on port 8000.
 - **Log in** as `admin` with the password from `docker/.env` (`change-me-Admin-123` if you kept the example). Registering a new account creates a player.
 - **Run the whole API check:** import the two files in `postman/` (see [Postman](#postman)), or from the repository root run `npx newman run postman/cool-engineering-games.postman_collection.json -e postman/cool-engineering-games.postman_environment.json --env-var adminPassword=change-me-Admin-123`. All 127 assertions should pass.
 - **Run the stress test:** see [Stress test](#stress-test-scalability-and-resilience).
@@ -28,6 +29,7 @@ The first start downloads images and takes a few minutes. `docker compose ps` sh
 | URL | What |
 |---|---|
 | http://localhost:8000 | The gateway: the only door to the API |
+| http://localhost:5500 | Cool Engineering Games frontend |
 | http://localhost:8761 | Eureka dashboard: every registered service instance |
 | http://localhost:8025 | Mailpit: the inbox that receives password reset emails |
 | http://localhost:8888 | Config server |
@@ -85,7 +87,7 @@ The gateway is the only door. In Docker the three business services publish no p
 | `configserver` | 8888 | Centralized `dev` / `prod` configuration |
 | `common-security` | n/a | Library: the JWT setup every servlet service shares |
 | `load-tests` | n/a | Gatling simulations |
-| `demo-console` | 5500 | Optional demo web page and tiny Node server that call the gateway (see its README); not the project frontend |
+| `frontend` | 5500 | Player-facing web app: catalog, account, library, comments and administration |
 | Mailpit | 8025 | Dev/demo mail inbox (web UI and API) |
 
 Each business service is its own Maven module with its own 3-layer stack (entity → repository → service → controller) and its own database. There are no shared tables across services.

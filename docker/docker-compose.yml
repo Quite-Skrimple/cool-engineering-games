@@ -12,6 +12,15 @@ x-service-env: &service-env
 
 services:
 
+  frontend:
+    build:
+      context: ../frontend
+    ports:
+      - "5500:5500"
+    depends_on:
+      gateway:
+        condition: service_healthy
+
   configserver:
     build:
       context: ../configserver

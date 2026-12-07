@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Discover and save engineering games.">
+  <title>Cool Engineering Games</title>
+  <link rel="stylesheet" href="css/global.css">
+</head>
+<body>
+  <div class="grid-bg" aria-hidden="true"></div>
+  <header class="top">
+    <a class="brand" href="#home" aria-label="Cool Engineering Games home"><span class="logo">CEG</span><span>Cool Engineering Games</span></a>
+    <nav aria-label="Primary navigation"><a href="#home" data-route="home">Home</a><a href="#games" data-route="games">Games</a><a href="#library" data-route="library">My library</a><a href="#account" data-route="account">Account</a></nav>
+    <form class="search" id="search-form" role="search"><input id="search" name="q" placeholder="Search games…" autocomplete="off"><button aria-label="Search games" type="submit">⌕</button></form>
+    <div class="auth" id="auth-actions"></div>
+  </header>
+  <main id="app" aria-live="polite"></main>
+  <div id="toasts" aria-live="polite" aria-atomic="true"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
