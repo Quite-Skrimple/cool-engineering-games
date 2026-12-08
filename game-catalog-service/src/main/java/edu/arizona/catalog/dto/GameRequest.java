@@ -1,6 +1,7 @@
 package edu.arizona.catalog.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -27,6 +28,8 @@ public class GameRequest {
     @NotBlank
     private String genre;
 
+    /** The website turns this into a link: a web address, or one of its own /games/ pages (no javascript: or data:). */
     @NotBlank
+    @Pattern(regexp = "(?i)https?://\\S+|/games/[a-z0-9-]+\\.html", message = "must be an http or https address")
     private String playableUrl;
 }

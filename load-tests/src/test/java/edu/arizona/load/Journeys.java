@@ -1,6 +1,7 @@
 package edu.arizona.load;
 
 import static io.gatling.javaapi.core.CoreDsl.StringBody;
+import static io.gatling.javaapi.core.CoreDsl.bodyString;
 import static io.gatling.javaapi.core.CoreDsl.jmesPath;
 import static io.gatling.javaapi.core.CoreDsl.scenario;
 import static io.gatling.javaapi.http.HttpDsl.http;
@@ -83,6 +84,35 @@ final class Journeys {
                         .check(status().is(403)))
                 .exec(http("Administrator lists users (expect 200)").get("/api/users")
                         .header("Authorization", "Bearer #{adminToken}").check(status().is(200)));
+    }
+
+    /**
+     * Games come and go while everyone else is playing. Deleting one publishes a JMS event, and
+     * engagement-service has to remove the comments from its own database; the last step fails the run
+     * if that has not happened two seconds later.
+     */
+    static ScenarioBuilder churn(Seeder seed) {
+        Iterator<Map<String, Object>> feeder = Stream.generate(() -> Map.<String, Object>of(
+                "playerToken", seed.randomPlayer().token(), "adminToken", seed.adminToken())).iterator();
+
+        return scenario("Games removed while others play (JMS)")
+                .feed(feeder)
+                .exec(http("Add a game").post("/api/games")
+                        .header("Authorization", "Bearer #{adminToken}")
+                        .body(StringBody("{\"title\":\"Short-lived game\",\"genre\":\"Puzzle\",\"playableUrl\":\"https://example.com/short\"}"))
+                        .check(status().is(201), jmesPath("id").saveAs("shortLivedId")))
+                .exec(http("Approve it").put("/api/games/#{shortLivedId}/approval")
+                        .header("Authorization", "Bearer #{adminToken}")
+                        .body(StringBody("{\"status\":\"APPROVED\"}")).check(status().is(200)))
+                .exec(http("Comment on it").post("/api/comments")
+                        .header("Authorization", "Bearer #{playerToken}")
+                        .body(StringBody("{\"gameId\":#{shortLivedId},\"body\":\"gone soon\"}")).check(status().is(201)))
+                .exec(http("Delete it (publishes a JMS event)").delete("/api/games/#{shortLivedId}")
+                        .header("Authorization", "Bearer #{adminToken}").check(status().is(204)))
+                .pause(Duration.ofSeconds(2))
+                .exec(http("Comments are gone (removed through JMS)").get("/api/comments?gameId=#{shortLivedId}")
+                        .header("Authorization", "Bearer #{playerToken}")
+                        .check(status().is(200), bodyString().is("[]")));
     }
 
     /** A brand-new visitor: sign up, log in, load their profile. The password hashing makes this the heavy path. */

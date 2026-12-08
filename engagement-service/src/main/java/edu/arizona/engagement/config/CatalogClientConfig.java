@@ -2,6 +2,7 @@ package edu.arizona.engagement.config;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.concurrent.Executors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.circuitbreaker.resilience4j.Resilience4JCircuitBreakerFactory;
@@ -16,6 +17,9 @@ import org.springframework.web.client.RestClient;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.timelimiter.TimeLimiterConfig;
+import io.micrometer.context.ContextExecutorService;
+import io.micrometer.context.ContextSnapshotFactory;
+import io.micrometer.observation.ObservationRegistry;
 
 @Configuration
 public class CatalogClientConfig {
@@ -28,7 +32,7 @@ public class CatalogClientConfig {
      * find the discovery server by asking Eureka.
      */
     @Bean
-    public RestClient catalogRestClient(LoadBalancerClient loadBalancerClient,
+    public RestClient catalogRestClient(LoadBalancerClient loadBalancerClient, ObservationRegistry observationRegistry,
             @Value("${app.catalog.url}") String catalogUrl) {
 
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
@@ -38,6 +42,8 @@ public class CatalogClientConfig {
         return RestClient.builder()
                 .baseUrl(catalogUrl)
                 .requestFactory(requestFactory)
+                // records the call as a span and sends the trace headers on to the catalog
+                .observationRegistry(observationRegistry)
                 .requestInterceptor(new LoadBalancerInterceptor(
                         loadBalancerClient, new LoadBalancerRequestFactory(loadBalancerClient)))
                 .build();
@@ -49,18 +55,23 @@ public class CatalogClientConfig {
      */
     @Bean
     public Customizer<Resilience4JCircuitBreakerFactory> catalogCircuitBreaker() {
-        return factory -> factory.configure(builder -> builder
-                .circuitBreakerConfig(CircuitBreakerConfig.custom()
-                        .slidingWindowSize(10)
-                        .minimumNumberOfCalls(5)
-                        .failureRateThreshold(50)
-                        .waitDurationInOpenState(Duration.ofSeconds(10))
-                        .permittedNumberOfCallsInHalfOpenState(3)
-                        .automaticTransitionFromOpenToHalfOpenEnabled(true)
-                        .build())
-                .timeLimiterConfig(TimeLimiterConfig.custom()
-                        .timeoutDuration(Duration.ofSeconds(5))
-                        .build()),
-                GameCatalogClient.BREAKER_NAME);
+        return factory -> {
+            // the time limiter runs each call on another thread; carry the current trace over to it
+            factory.configureExecutorService(ContextExecutorService.wrap(Executors.newCachedThreadPool(),
+                    ContextSnapshotFactory.builder().build()::captureAll));
+            factory.configure(builder -> builder
+                    .circuitBreakerConfig(CircuitBreakerConfig.custom()
+                            .slidingWindowSize(10)
+                            .minimumNumberOfCalls(5)
+                            .failureRateThreshold(50)
+                            .waitDurationInOpenState(Duration.ofSeconds(10))
+                            .permittedNumberOfCallsInHalfOpenState(3)
+                            .automaticTransitionFromOpenToHalfOpenEnabled(true)
+                            .build())
+                    .timeLimiterConfig(TimeLimiterConfig.custom()
+                            .timeoutDuration(Duration.ofSeconds(5))
+                            .build()),
+                    GameCatalogClient.BREAKER_NAME);
+        };
     }
 }

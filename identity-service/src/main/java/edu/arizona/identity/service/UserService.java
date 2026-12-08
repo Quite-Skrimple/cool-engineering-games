@@ -1,8 +1,10 @@
 package edu.arizona.identity.service;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.NoSuchElementException;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +14,7 @@ import edu.arizona.identity.dto.UserRequest;
 import edu.arizona.identity.dto.UserResponse;
 import edu.arizona.identity.dto.UserUpdateRequest;
 import edu.arizona.identity.exception.ConflictException;
+import edu.arizona.identity.messaging.UserDeletedEvent;
 import edu.arizona.identity.model.entity.User;
 import edu.arizona.identity.model.enums.UserRole;
 import edu.arizona.identity.model.enums.UserStatus;
@@ -22,10 +25,13 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final BCryptPasswordEncoder passwordEncoder;
+    private final ApplicationEventPublisher events;
 
-    public UserService(UserRepository userRepository, BCryptPasswordEncoder passwordEncoder) {
+    public UserService(UserRepository userRepository, BCryptPasswordEncoder passwordEncoder,
+            ApplicationEventPublisher events) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.events = events;
     }
 
     /** Public sign-up. Always creates a PLAYER: elevated roles are granted by an administrator. */
@@ -98,6 +104,8 @@ public class UserService {
             requireAnotherAdmin();
         }
         userRepository.delete(user);
+        // sent to the JMS broker once this transaction commits, so other services can remove the user's data
+        events.publishEvent(new UserDeletedEvent(id, Instant.now()));
     }
 
     public UserResponse toResponse(User user) {

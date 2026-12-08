@@ -272,6 +272,32 @@ class EngagementAccessIntegrationTest {
         assertThat((List<Integer>) JsonPath.read(bob, "$[*].gameId")).contains((int) game);
     }
 
+    // ---------- what the website shows ----------
+
+    @Test
+    void aCommentCarriesTheNameOfWhoeverWroteIt() throws Exception {
+        long game = NEXT_GAME.incrementAndGet();
+        comment(game, ALICE, "named");
+
+        send(get("/api/comments?gameId=" + game), BOB, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].username").value("alice"));
+    }
+
+    @Test
+    void errorsSayWhatWentWrongInAMessageField() throws Exception {
+        long game = NEXT_GAME.incrementAndGet();
+        react(game, ALICE, "LIKE");
+
+        send(post("/api/reactions"), ALICE, "{\"gameId\":%d,\"type\":\"LIKE\"}".formatted(game))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value("You already reacted to game " + game));
+        send(post("/api/comments"), ALICE, "{\"gameId\":%d,\"body\":\"\"}".formatted(game))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("body must not be blank"));
+    }
+
     // ---------- validation ----------
 
     @Test

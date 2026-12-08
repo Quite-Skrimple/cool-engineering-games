@@ -24,11 +24,12 @@ public class CommentService {
         this.catalogClient = catalogClient;
     }
 
-    public CommentResponse createComment(Long userId, CommentRequest request) {
+    public CommentResponse createComment(Long userId, String username, CommentRequest request) {
         catalogClient.requireVisibleGame(request.getGameId());
 
         Comment comment = new Comment();
         comment.setUserId(userId);
+        comment.setUsername(username);
         comment.setGameId(request.getGameId());
         comment.setBody(request.getBody());
 
@@ -69,6 +70,7 @@ public class CommentService {
         return new CommentResponse(
                 comment.getId(),
                 comment.getUserId(),
+                comment.getUsername(),
                 comment.getGameId(),
                 comment.getBody(),
                 comment.getCreatedAt(),

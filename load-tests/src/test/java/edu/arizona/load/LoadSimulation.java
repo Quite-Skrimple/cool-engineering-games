@@ -30,6 +30,7 @@ public class LoadSimulation extends Simulation {
         Duration ramp = Duration.ofSeconds(intProp("ramp", 20));
         Duration hold = Duration.ofSeconds(intProp("hold", 60));
         int newcomersPerSecond = intProp("newcomersPerSecond", 2);
+        int gamesRemovedPerSecond = intProp("gamesRemovedPerSecond", 1);
 
         HttpProtocolBuilder protocol = http.baseUrl(prop("baseUrl", "http://localhost:8000"))
                 .acceptHeader("application/json")
@@ -42,7 +43,9 @@ public class LoadSimulation extends Simulation {
                 Journeys.newcomer(seeder).injectOpen(
                         constantUsersPerSec(newcomersPerSecond).during(ramp.plus(hold))),
                 Journeys.security(seeder).injectOpen(
-                        constantUsersPerSec(intProp("securityChecksPerSecond", 2)).during(ramp.plus(hold))))
+                        constantUsersPerSec(intProp("securityChecksPerSecond", 2)).during(ramp.plus(hold))),
+                Journeys.churn(seeder).injectOpen(
+                        constantUsersPerSec(gamesRemovedPerSecond).during(ramp.plus(hold))))
                 .protocols(protocol)
                 .assertions(
                         global().successfulRequests().percent().gt(95.0),

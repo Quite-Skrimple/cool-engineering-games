@@ -36,7 +36,7 @@ public class CommentController {
     @PostMapping
     public ResponseEntity<CommentResponse> createComment(@Valid @RequestBody CommentRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(commentService.createComment(CurrentUser.id(), request));
+                .body(commentService.createComment(CurrentUser.id(), CurrentUser.username(), request));
     }
 
     /** Newest first, 50 per page by default (at most 100). Ask for further pages with {@code page=1,2,...}. */
