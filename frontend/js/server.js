@@ -12,6 +12,12 @@ const types = { ".css":"text/css; charset=utf-8", ".html":"text/html; charset=ut
 
 http.createServer((request, response) => {
   const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
+  if (pathname === "/config.js") {
+    // where the browser finds the API; set API_URL="" when one address serves both the site and the API
+    response.writeHead(200, { "content-type":"text/javascript; charset=utf-8", "cache-control":"no-store" });
+    response.end(`window.CEG_API = ${JSON.stringify(process.env.API_URL ?? "http://localhost:8000")};`);
+    return;
+  }
   const relative = pathname === "/" ? "home.html" : pathname.replace(/^\/+/, "");
   const file = path.resolve(root, relative);
   if (!file.startsWith(root + path.sep) && file !== root) { response.writeHead(403).end("Forbidden"); return; }
