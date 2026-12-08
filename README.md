@@ -496,7 +496,7 @@ This is the part worth reading before changing anything near the gateway.
 - **One shared HMAC secret** signs and verifies tokens. Asymmetric keys (the identity service signs, everyone else only holds the public key) would remove the need to distribute the secret.
 - **The gateway is a single instance**, and the config server and Eureka are unsecured because they are only reachable on the internal network.
 - **Password reset email** goes to the local test inbox unless a real mail server is configured (see [Password reminder](#password-reminder)).
-- **The website** lists comments and likes only up to the first 100 per game, and has no screen for editing a game or a comment (the API has both).
+- **The website** lists comments and likes only up to the first 100 per game, and developers cannot see why a submission was rejected (the platform records no reason).
 - **Events can be lost** if the broker stays down for more than about two minutes, or the publishing service restarts while it is down. A transactional outbox (store the event with the deletion, send it later) would close that gap.
 - **One broker, one Zipkin, traces in memory.** Enough for a demo; production would cluster the broker and give Zipkin a database.
 - **HTTPS depends on a certificate being issued** for the server's name (see [Deploying to a server](#deploying-to-a-server)).

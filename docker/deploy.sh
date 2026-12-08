@@ -19,7 +19,8 @@ if [[ "$PUBLIC_URL" == https://* ]]; then
         echo "HTTPS needs a DNS name with no port: certificates are not issued for a bare IP address." >&2
         exit 1
     fi
-    PROFILES=https WEB_PORT=127.0.0.1:8080
+    # the web server is then only reached by the https container; locally it takes whatever port is free
+    PROFILES=https WEB_PORT=127.0.0.1:
 else
     PROFILES= WEB_PORT=80
 fi
