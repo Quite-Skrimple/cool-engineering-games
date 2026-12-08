@@ -1,6 +1,9 @@
 package edu.arizona.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -132,7 +135,11 @@ class AuthFlowIntegrationTest {
                 .andExpect(status().isConflict());
         postJson("/api/auth/register", """
                 {"username":"x","email":"not-an-email","password":"short"}""")
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                // readable for a person, and no Java class names
+                .andExpect(jsonPath("$.message").value(allOf(
+                        containsString("username size must be"), containsString("password size must be"),
+                        not(containsString("edu.arizona")))));
     }
 
     // ---------- authentication ----------

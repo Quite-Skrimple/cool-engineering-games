@@ -15,6 +15,7 @@ public class CommentResponse {
 
     private Long id;
     private Long userId;
+    private String username;
     private Long gameId;
     private String body;
     private Instant createdAt;

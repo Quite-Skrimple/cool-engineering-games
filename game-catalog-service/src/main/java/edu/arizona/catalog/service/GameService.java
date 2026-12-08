@@ -1,14 +1,17 @@
 package edu.arizona.catalog.service;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.NoSuchElementException;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import edu.arizona.catalog.dto.GameRequest;
 import edu.arizona.catalog.dto.GameResponse;
+import edu.arizona.catalog.messaging.GameDeletedEvent;
 import edu.arizona.catalog.model.entity.Game;
 import edu.arizona.catalog.model.enums.ApprovalStatus;
 import edu.arizona.catalog.repository.GameRepository;
@@ -21,9 +24,11 @@ import edu.arizona.catalog.repository.GameRepository;
 public class GameService {
 
     private final GameRepository gameRepository;
+    private final ApplicationEventPublisher events;
 
-    public GameService(GameRepository gameRepository) {
+    public GameService(GameRepository gameRepository, ApplicationEventPublisher events) {
         this.gameRepository = gameRepository;
+        this.events = events;
     }
 
     @Transactional
@@ -82,6 +87,19 @@ public class GameService {
     @Transactional
     public void deleteGame(Long id, Long callerId, boolean admin) {
         gameRepository.delete(findManageableGame(id, callerId, admin));
+        // sent to the JMS broker once this transaction commits, so engagement-service can clean up
+        events.publishEvent(new GameDeletedEvent(id, Instant.now()));
+    }
+
+    /** A deleted creator's unreviewed submissions are rejected; approved games stay as they are. */
+    @Transactional
+    public int rejectPendingGamesOf(Long creatorId) {
+        List<Game> pending = gameRepository.findByCreatorId(creatorId).stream()
+                .filter(game -> game.getApprovalStatus() == ApprovalStatus.PENDING)
+                .toList();
+        pending.forEach(game -> game.setApprovalStatus(ApprovalStatus.REJECTED));
+        gameRepository.saveAll(pending);
+        return pending.size();
     }
 
     private Game findManageableGame(Long id, Long callerId, boolean admin) {

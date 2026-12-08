@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gear Train · Cool Engineering Games</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/global.css">
+  <link rel="stylesheet" href="game.css">
+</head>
+<body>
+  <div class="grid-bg" aria-hidden="true"></div>
+  <header class="top">
+    <a class="brand" href="../home.html#home"><span class="logo">CEG</span><span>Cool Engineering Games</span></a>
+    <nav aria-label="Primary navigation"><a href="../home.html#games">All games</a></nav>
+  </header>
+  <main>
+    <div class="section-head">
+      <div><div class="eyebrow">Mechanics</div><h2>Gear Train</h2></div>
+      <select id="level" aria-label="Level"></select>
+    </div>
+    <p class="how">Fit gears between the motor and the output so the output turns at the target speed, in the target direction. Speed changes by driving teeth ÷ driven teeth at each pair. Every pair reverses the direction; an idler reverses it once more without changing the speed. Each gear in the box can be used once.</p>
+    <div class="hud" id="hud"></div>
+    <canvas id="board" class="board" width="960" height="340" role="img" aria-label="Gear train"></canvas>
+    <div class="controls"><span id="fit" class="controls"></span><button id="next" hidden>Next level</button></div>
+    <p id="status" class="status" aria-live="polite"></p>
+  </main>
+  <script type="module" src="gear-train.js"></script>
+</body>
+</html>

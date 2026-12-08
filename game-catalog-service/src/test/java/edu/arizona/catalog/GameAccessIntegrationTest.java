@@ -65,6 +65,17 @@ class GameAccessIntegrationTest {
     }
 
     @Test
+    void thePlayableUrlMustBeAWebAddress() throws Exception {
+        for (String url : List.of("javascript:alert(1)", "data:text/html,hi", "example.com/game", "//elsewhere.test/games/x.html", "/games/../x.html")) {
+            mockMvc.perform(post("/api/games").header("Authorization", DEV_A)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(GAME_JSON.replace("https://example.com/cb", url)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("playableUrl must be an http or https address"));
+        }
+    }
+
+    @Test
     void aPlayerCannotSubmitAGameButADeveloperCan() throws Exception {
         mockMvc.perform(post("/api/games").header("Authorization", PLAYER)
                         .contentType(MediaType.APPLICATION_JSON).content(GAME_JSON))

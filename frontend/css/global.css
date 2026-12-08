@@ -370,6 +370,25 @@ h2 {
     font:600 40px var(--mono);
 }
 
+img.cover {
+    display:block;
+    width:100%;
+    object-fit:cover;
+}
+
+summary {
+    cursor:pointer;
+    color:var(--muted);
+}
+
+details form, .comment details {
+    margin-top:10px;
+}
+
+.edit {
+    margin-top:16px;
+}
+
 .game-body {
     display:flex;
     flex:1;

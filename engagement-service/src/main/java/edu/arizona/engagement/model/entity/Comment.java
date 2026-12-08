@@ -30,6 +30,10 @@ public class Comment {
     @Column(nullable = false)
     private Long userId;
 
+    /** The author's name when the comment was written; this service cannot read the identity database. */
+    @Column(length = 32, updatable = false)
+    private String username;
+
     @Column(nullable = false)
     private Long gameId;
 

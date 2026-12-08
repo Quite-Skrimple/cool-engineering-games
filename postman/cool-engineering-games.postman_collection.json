@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Cool Engineering Games",
-    "description": "Phase 2 tests. Every request goes through the gateway (gatewayUrl). Run the whole collection top to bottom with the Collection Runner: later requests reuse tokens and ids saved by earlier ones, and the Cleanup folder deletes everything the run created, so it can be repeated.\n\nSet adminPassword in the environment to the BOOTSTRAP_ADMIN_PASSWORD from docker/.env. The password-reminder folder reads the reset email from Mailpit (mailUrl).",
+    "description": "Phase 2 and Phase 3 tests. Every request goes through the gateway (gatewayUrl). Run the whole collection top to bottom with the Collection Runner: later requests reuse tokens and ids saved by earlier ones, and the Cleanup folder deletes everything the run created, so it can be repeated.\n\nSet adminPassword in the environment to the BOOTSTRAP_ADMIN_PASSWORD from docker/.env. The password-reminder folder reads the reset email from Mailpit (mailUrl).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -2997,6 +2997,947 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"{{playerUsername}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Phase 3: JMS messaging and tracing",
+      "description": "Needs the Artemis broker and Zipkin (both in docker-compose). Can be run on its own: it logs in, creates what it needs and deletes it again. Requests that wait for a message or a span repeat for up to 10 seconds.",
+      "item": [
+        {
+          "name": "Log in as the administrator",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('p3', 'p3' + Date.now());",
+                  "pm.collectionVariables.unset('p3Tries');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('p3AdminToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"username\": \"{{adminUsername}}\", \"password\": \"{{adminPassword}}\" }"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Register a temporary player",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('p3PlayerId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"username\": \"{{p3}}player\", \"email\": \"{{p3}}player@arizona.edu\", \"password\": \"{{password}}\" }"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Log in as that player",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('p3PlayerToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"username\": \"{{p3}}player\", \"password\": \"{{password}}\" }"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Create a game",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('p3GameId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/games",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"title\": \"Message Queue {{p3}}\", \"genre\": \"Puzzle\", \"description\": \"Deleted by this test\", \"playableUrl\": \"https://example.com/queue\" }"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{p3AdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Approve it",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/games/{{p3GameId}}/approval",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"APPROVED\" }"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{p3AdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "The player comments (a traced request across services)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const hex = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('');",
+                  "pm.collectionVariables.set('p3CommentTrace', hex(32));",
+                  "pm.request.headers.upsert({ key: 'traceparent', value: '00-' + pm.collectionVariables.get('p3CommentTrace') + '-' + hex(16) + '-01' });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/comments",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"gameId\": {{p3GameId}}, \"body\": \"This will be cleaned up\" }"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{p3PlayerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "The player reacts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/reactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"gameId\": {{p3GameId}}, \"type\": \"LIKE\" }"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{p3PlayerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "The player saves the game",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/library",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"gameId\": {{p3GameId}} }"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{p3PlayerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete the game (publishes GameDeleted)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const hex = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('');",
+                  "pm.collectionVariables.set('p3DeleteTrace', hex(32));",
+                  "pm.request.headers.upsert({ key: 'traceparent', value: '00-' + pm.collectionVariables.get('p3DeleteTrace') + '-' + hex(16) + '-01' });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/games/{{p3GameId}}",
+            "description": "game-catalog-service publishes GameDeleted to the JMS topic ceg.game.deleted. engagement-service subscribes and removes the comments, reactions and library entries, which live in a different database.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{p3AdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "JMS removed the comments",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('p3Tries')) { setTimeout(() => {}, 500); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ready = (() => { try { return Boolean(pm.response.json().length === 0); } catch (e) { return false; } })();",
+                  "const tries = Number(pm.collectionVariables.get('p3Tries') || 0) + 1;",
+                  "if (!ready && tries < 20) {",
+                  "  pm.collectionVariables.set('p3Tries', tries);",
+                  "  pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('p3Tries');",
+                  "  pm.test('no comments are left', () => pm.expect(pm.response.json()).to.eql([]));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/comments?gameId={{p3GameId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{p3PlayerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "JMS removed the reactions",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('p3Tries')) { setTimeout(() => {}, 500); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ready = (() => { try { return Boolean(pm.response.json().length === 0); } catch (e) { return false; } })();",
+                  "const tries = Number(pm.collectionVariables.get('p3Tries') || 0) + 1;",
+                  "if (!ready && tries < 20) {",
+                  "  pm.collectionVariables.set('p3Tries', tries);",
+                  "  pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('p3Tries');",
+                  "  pm.test('no reactions are left', () => pm.expect(pm.response.json()).to.eql([]));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/reactions?gameId={{p3GameId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{p3PlayerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "JMS removed the library entry",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('p3Tries')) { setTimeout(() => {}, 500); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ready = (() => { try { return Boolean(!pm.response.json().some((e) => e.gameId === Number(pm.collectionVariables.get('p3GameId')))); } catch (e) { return false; } })();",
+                  "const tries = Number(pm.collectionVariables.get('p3Tries') || 0) + 1;",
+                  "if (!ready && tries < 20) {",
+                  "  pm.collectionVariables.set('p3Tries', tries);",
+                  "  pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('p3Tries');",
+                  "  pm.test('the game is gone from the library', () => pm.expect(pm.response.json().map((e) => e.gameId)).to.not.include(Number(pm.collectionVariables.get('p3GameId'))));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/library",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{p3PlayerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create a temporary developer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('p3DevId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"username\": \"{{p3}}dev\", \"email\": \"{{p3}}dev@arizona.edu\", \"password\": \"{{password}}\", \"role\": \"DEVELOPER\" }"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{p3AdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Log in as the developer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('p3DevToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"username\": \"{{p3}}dev\", \"password\": \"{{password}}\" }"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "The developer submits a game (waits for review)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('p3PendingGameId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/games",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"title\": \"Orphan {{p3}}\", \"genre\": \"Puzzle\", \"description\": \"Never reviewed\", \"playableUrl\": \"https://example.com/orphan\" }"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{p3DevToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete the developer (publishes UserDeleted)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/users/{{p3DevId}}",
+            "description": "identity-service publishes UserDeleted to the JMS topic ceg.user.deleted. Two services subscribe and each gets its own copy.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{p3AdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "JMS rejected the unreviewed game",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('p3Tries')) { setTimeout(() => {}, 500); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ready = (() => { try { return Boolean(pm.response.json().approvalStatus === 'REJECTED'); } catch (e) { return false; } })();",
+                  "const tries = Number(pm.collectionVariables.get('p3Tries') || 0) + 1;",
+                  "if (!ready && tries < 20) {",
+                  "  pm.collectionVariables.set('p3Tries', tries);",
+                  "  pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('p3Tries');",
+                  "  pm.test('it left the review queue', () => pm.expect(pm.response.json().approvalStatus).to.eql('REJECTED'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/games/{{p3PendingGameId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{p3AdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Zipkin has all four services",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('p3Tries')) { setTimeout(() => {}, 500); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ready = (() => { try { return Boolean(['gateway', 'identity-service', 'game-catalog-service', 'engagement-service'].every((s) => pm.response.json().includes(s))); } catch (e) { return false; } })();",
+                  "const tries = Number(pm.collectionVariables.get('p3Tries') || 0) + 1;",
+                  "if (!ready && tries < 20) {",
+                  "  pm.collectionVariables.set('p3Tries', tries);",
+                  "  pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('p3Tries');",
+                  "  pm.test('gateway and the three services report spans', () => pm.expect(pm.response.json()).to.include.members(['gateway', 'identity-service', 'game-catalog-service', 'engagement-service']));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{zipkinUrl}}/api/v2/services",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "One trace follows the comment across three services",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('p3Tries')) { setTimeout(() => {}, 500); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ready = (() => { try { return Boolean(new Set(pm.response.json().map((s) => s.localEndpoint.serviceName)).size >= 3); } catch (e) { return false; } })();",
+                  "const tries = Number(pm.collectionVariables.get('p3Tries') || 0) + 1;",
+                  "if (!ready && tries < 20) {",
+                  "  pm.collectionVariables.set('p3Tries', tries);",
+                  "  pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('p3Tries');",
+                  "  const spans = pm.response.json();",
+                  "  const services = [...new Set(spans.map((s) => s.localEndpoint.serviceName))];",
+                  "  pm.test('gateway, engagement and catalog are in one trace', () => pm.expect(services).to.include.members(['gateway', 'engagement-service', 'game-catalog-service']));",
+                  "  pm.test('the call to the catalog is a child span', () => pm.expect(spans.some((s) => s.localEndpoint.serviceName === 'game-catalog-service' && s.parentId)).to.be.true);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{zipkinUrl}}/api/v2/trace/{{p3CommentTrace}}",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "One trace follows the deletion through JMS",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('p3Tries')) { setTimeout(() => {}, 500); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ready = (() => { try { return Boolean(pm.response.json().some((s) => s.name === 'ceg.game.deleted process')); } catch (e) { return false; } })();",
+                  "const tries = Number(pm.collectionVariables.get('p3Tries') || 0) + 1;",
+                  "if (!ready && tries < 20) {",
+                  "  pm.collectionVariables.set('p3Tries', tries);",
+                  "  pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('p3Tries');",
+                  "  const spans = pm.response.json();",
+                  "  const publish = spans.find((s) => s.name === 'ceg.game.deleted publish');",
+                  "  const consume = spans.find((s) => s.name === 'ceg.game.deleted process');",
+                  "  pm.test('the catalog published', () => pm.expect(publish.localEndpoint.serviceName).to.eql('game-catalog-service'));",
+                  "  pm.test('engagement consumed, in the same trace', () => pm.expect(consume.localEndpoint.serviceName).to.eql('engagement-service'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{zipkinUrl}}/api/v2/trace/{{p3DeleteTrace}}",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "The broker shows both services subscribed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('durable subscriptions exist', () => pm.expect(pm.response.json().value).to.include.members(['engagement-service-game-deleted', 'engagement-service-user-deleted', 'game-catalog-service-user-deleted']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "http://localhost"
+              }
+            ],
+            "url": "{{artemisUrl}}/console/jolokia/read/org.apache.activemq.artemis:broker=%220.0.0.0%22/QueueNames",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{artemisUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{artemisPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Nothing ended up in the dead letter queue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('every message was processed', () => pm.expect(pm.response.json().value).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "http://localhost"
+              }
+            ],
+            "url": "{{artemisUrl}}/console/jolokia/read/org.apache.activemq.artemis:broker=%220.0.0.0%22,component=addresses,address=%22DLQ%22,subcomponent=queues,routing-type=%22anycast%22,queue=%22DLQ%22/MessageCount",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{artemisUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{artemisPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Clean up: delete the rejected game",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/games/{{p3PendingGameId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{p3AdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Clean up: delete the temporary player",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/users/{{p3PlayerId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{p3AdminToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         }

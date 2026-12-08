@@ -72,6 +72,13 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
+        <!-- Distributed tracing (Phase 3), shared setup -->
+        <dependency>
+            <groupId>edu.arizona</groupId>
+            <artifactId>common-observability</artifactId>
+            <version>1.0-SNAPSHOT</version>
+        </dependency>
+
         <!-- Config Server client -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>

@@ -1,0 +1,58 @@
+/* Extras for the game pages, on top of ../css/global.css */
+main { max-width:1000px; }
+
+.how { margin-bottom:14px; color:var(--muted); }
+
+.hud {
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px 22px;
+    margin:14px 0 10px;
+    color:var(--muted);
+    font:13px var(--mono);
+}
+
+.hud b { color:var(--text); }
+
+canvas.board, svg.board {
+    display:block;
+    width:100%;
+    border:1px solid var(--line);
+    border-radius:4px;
+    background:var(--panel);
+    touch-action:none;
+    user-select:none;
+}
+
+canvas.board { cursor:pointer; }
+
+canvas.narrow { max-width:min(560px, 68vh); margin:0 auto; }
+
+.controls {
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    align-items:end;
+    margin-top:12px;
+}
+
+.controls label { margin:0; min-width:110px; }
+
+button:disabled { opacity:.45; cursor:default; }
+
+.status {
+    min-height:24px;
+    margin:12px 0;
+    font-weight:600;
+}
+
+.status.ok { color:var(--ok); }
+.status.err { color:var(--bad); }
+
+svg .node { cursor:pointer; }
+svg text { fill:var(--text); font:600 13px var(--mono); }
+
+td.good { color:var(--ok); }
+td.bad { color:var(--bad); }
+
+#level { width:auto; margin:0; }
