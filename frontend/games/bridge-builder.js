@@ -97,7 +97,7 @@ function distanceToBeam(p, m) {
 canvas.addEventListener("pointerdown", (event) => {
   if (run) return;
   const at = pointOn(canvas, event);
-  const point = points().find((p) => Math.hypot(px(p).x - at.x, px(p).y - at.y) < 20);
+  const point = points().find((p) => Math.hypot(px(p).x - at.x, px(p).y - at.y) < cell() * 0.4);
   if (point) {
     if (!selected) selected = point;
     else if (key(selected) === key(point)) selected = null;
@@ -110,7 +110,7 @@ canvas.addEventListener("pointerdown", (event) => {
       selected = null;
     }
   } else if (!selected) {
-    const hit = beams.findIndex((m) => distanceToBeam(at, m) < 9);
+    const hit = beams.findIndex((m) => distanceToBeam(at, m) < 16);
     if (hit >= 0) beams.splice(hit, 1);
   } else selected = null;
   draw();

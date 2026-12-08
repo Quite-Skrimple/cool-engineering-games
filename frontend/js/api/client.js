@@ -15,7 +15,7 @@ export async function api(method, path, body, anonymous = false) {
     // sign-ins last an hour
     setToken(null);
     location.hash = "signin";
-    throw new Error("Your sign-in has expired. Please sign in again.");
+    throw Object.assign(new Error("Your sign-in has expired. Please sign in again."), { expired: true });
   }
   if (!response.ok) throw new Error(data?.message || `${response.status} ${response.statusText}`);
   return data;

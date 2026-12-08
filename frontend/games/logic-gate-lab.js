@@ -43,9 +43,11 @@ function render() {
   for (const [name, gate] of Object.entries(level.outputs)) wires += wire(place[gate], place[`out:${name}`], value[gate]);
 
   const inputs = level.inputs.map((name, i) => `<g class="node" data-switch="${i}" tabindex="0" role="button" aria-label="Switch ${name}, ${switches[i] ? "on" : "off"}">
+      <circle cx="${place[name].x}" cy="${place[name].y}" r="38" fill="transparent"/>
       <circle cx="${place[name].x}" cy="${place[name].y}" r="24" fill="${switches[i] ? "#e5322d" : "#1c1c20"}" stroke="#efeff2"/>
       <text x="${place[name].x}" y="${place[name].y + 5}" text-anchor="middle">${name}=${switches[i]}</text></g>`).join("");
   const gates = level.gates.map((gate) => `<g class="node" data-gate="${gate.id}" tabindex="0" role="button" aria-label="Gate, now ${types[gate.id]}">
+      <rect x="${place[gate.id].x - 58}" y="${place[gate.id].y - 36}" width="116" height="72" fill="transparent"/>
       <rect x="${place[gate.id].x - 45}" y="${place[gate.id].y - 24}" width="90" height="48" rx="6" fill="#1c1c20" stroke="#ff5a52"/>
       <text x="${place[gate.id].x}" y="${place[gate.id].y + 5}" text-anchor="middle">${types[gate.id]}</text></g>`).join("");
   const lamps = Object.entries(level.outputs).map(([name, gate]) => {

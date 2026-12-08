@@ -83,7 +83,7 @@ function settle(message, kind) {
 canvas.addEventListener("pointerdown", (event) => {
   if (busy) return;
   const at = pointOn(canvas, event);
-  const clicked = level.nodes.find((n) => Math.hypot(n.x - at.x, n.y - at.y) < 34);
+  const clicked = level.nodes.find((n) => Math.hypot(n.x - at.x, n.y - at.y) < 55);
   if (!clicked || clicked.id === packet.at) return;
   const link = linksFrom(level, packet.at, downSet()).find((l) => other(l, packet.at) === clicked.id);
   if (!link) { say("There is no working link to that router from here.", "err"); return; }
